@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>USHMA Fest Campus Prototype</title>
+<meta name="claude:search" content="Prototype website for USHMA Fest at Usha Martin University with an interactive 3D campus map. Visitors rotate the campus, tap or search buildings, take a short tour and browse sample events by venue. Light editorial design with a liquid glass menu bar.">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* light, warm, one accent; glass only on floating things */
+:root{--bg:#FAF9F6;--ink:#18181B;--line:#E4E4E7;--accent:#B8472A;--ease:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 'Plus Jakarta Sans',system-ui,sans-serif}
+h1,h2,h3{font-family:'Instrument Serif',Georgia,serif;font-weight:400;letter-spacing:-.02em;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.glass{background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);border:1px solid rgba(255,255,255,.65);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),0 20px 40px -15px rgba(0,0,0,.35)}
+@media (prefers-reduced-transparency:reduce){.glass{background:#fff;backdrop-filter:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+#launch{position:fixed;inset:0;z-index:50;background:#FAF9F6;display:flex;flex-direction:column;justify-content:center;padding:32px max(28px,10vw);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+#launch.gone{opacity:0;transform:scale(1.03);pointer-events:none}
+#launch[hidden]{display:none}
+#launch h1{font-size:clamp(64px,13vw,168px);line-height:.95}
+#launch p{margin:16px 0 0;max-width:34ch}
+.track{height:2px;background:var(--line);margin:48px 0 12px;max-width:460px;overflow:hidden}
+#bar{height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--ease)}
+.status{display:flex;justify-content:space-between;max-width:460px;font-size:14px;color:#52525B}
+#enter{margin-top:32px;align-self:flex-start;background:var(--accent);color:#fff;font-weight:600;font-size:15px;padding:11px 26px;border-radius:99px;transition:opacity .4s var(--ease),transform .4s var(--ease)}
+#enter:disabled{opacity:.35;cursor:default}
+#enter:not(:disabled):hover{transform:translateY(-2px)}
+</style>
+<div id="launch" role="dialog" aria-modal="true" aria-label="USHMA Fest">
+  <h1>USHMA Fest</h1>
+  <p>The annual fest of Usha Martin University. Walk the campus and find every venue.</p>
+  <div class="track"><div id="bar"></div></div>
+  <div class="status"><span id="msg">Loading</span><span id="pct">0%</span></div>
+  <button id="enter" disabled>Enter campus</button>
+</div>
+<script>setTimeout(function(){var b=document.getElementById('enter');if(b&&b.disabled){b.disabled=false;b.textContent='Continue without waiting';b.onclick=function(){document.getElementById('launch').hidden=true;document.body.style.overflow=''}}},15000)</script>
+
+<style>
+nav{position:fixed;z-index:20;top:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 16px);display:flex;align-items:center;gap:2px;padding:4px 4px 4px 16px;border-radius:99px}
+nav::after,.sheen::after{content:'';position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;background:radial-gradient(160px circle at var(--mx,-200px) var(--my,-200px),#fff,transparent 70%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+nav b{font:400 19px 'Instrument Serif',serif;margin-right:18px;white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;font-size:13px;font-weight:500;padding:3px 11px;border-radius:99px;transition:background .4s var(--ease)}
+nav a:hover{background:rgba(255,255,255,.8)}
+@media(max-width:600px){nav{padding-left:12px}nav b{font-size:17px;margin-right:8px}nav a{padding:3px 8px}}
+</style>
+<nav class="glass"><b>USHMA Fest</b><a href="#campus">Campus</a><a href="#events">Events</a><a href="#visit">Visit</a></nav>
+
+<style>
+#campus{position:relative;height:100vh;height:100svh;min-height:620px;overflow:hidden;background:#DCE8F1}
+#scene{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+#scene.drag{cursor:grabbing}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;pointer-events:auto;padding:3px 12px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap;background:rgba(255,255,255,.85);border:1px solid #fff;box-shadow:0 6px 14px -8px rgba(0,0,0,.4)}
+.tag.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.side{position:absolute;z-index:5;left:20px;top:62px;width:300px;border-radius:28px;padding:22px}
+.side h1{font-size:40px;margin-bottom:8px}
+.side p{margin:0 0 12px;font-size:15px}
+#q{width:100%;border:1px solid var(--line);background:rgba(255,255,255,.75);border-radius:14px;padding:9px 14px;font-size:15px}
+#list{list-style:none;margin:10px 0 0;padding:0;max-height:calc(100svh - 440px);min-height:120px;overflow:auto}
+#list button{width:100%;text-align:left;padding:7px 12px;border-radius:12px;font-size:15px;line-height:1.35;transition:background .4s var(--ease)}
+#list button:hover{background:rgba(255,255,255,.8)}
+#list button.on{background:#fff;color:var(--accent)}
+#list small{display:block;color:#52525B;font-size:12px}
+#info{position:absolute;z-index:6;right:20px;top:62px;width:320px;border-radius:28px;padding:24px;max-height:calc(100% - 180px);overflow:auto}
+#info[hidden]{display:none}
+#info h2{font-size:36px;margin:0 0 4px}
+#info p{margin:8px 0;font-size:15px}
+#close{position:absolute;right:16px;top:12px;font-size:24px;line-height:1}
+.bar{position:absolute;z-index:5;bottom:20px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:99px;white-space:nowrap}
+.bar button{padding:7px 14px;border-radius:99px;font-size:14px;font-weight:600}
+.bar button:hover{background:#fff}
+.bar .go{background:var(--accent);color:#fff}
+.bar .go:hover{background:#9C3A21}
+.note{position:absolute;z-index:4;right:20px;bottom:82px;font-size:12px;color:#3F3F46;background:rgba(255,255,255,.8);padding:3px 12px;border-radius:99px}
+#fail{position:absolute;right:20px;top:45%;max-width:320px}
+@media(max-width:760px){
+.bar button{padding:7px 9px;font-size:13px}
+#campus{height:auto;min-height:0;display:flex;flex-direction:column}
+.stage{position:relative;height:68svh;order:0}
+.side{position:static;width:auto;margin:0;border-radius:0;order:1;box-shadow:none}
+#list{max-height:300px}
+#info{position:fixed;left:10px;right:10px;top:auto;bottom:10px;width:auto;max-height:52svh;background:rgba(255,255,255,.92)}
+.note{right:50%;transform:translateX(50%);bottom:68px;white-space:nowrap}
+}
+@media(min-width:761px){.stage{position:absolute;inset:0}}
+</style>
+<section id="campus">
+  <div class="stage">
+    <canvas id="scene" aria-label="3D model of the campus. Use the building list to explore by keyboard."></canvas>
+    <div id="labels"></div>
+    <p id="fail" hidden>The 3D view could not load on this device. The building list still works.</p>
+    <div class="note">Prototype. Layout is traced; heights are estimates.</div>
+    <div class="bar glass sheen">
+      <button class="go" id="tour">Take the tour</button>
+      <button id="zin" aria-label="Zoom in">+</button>
+      <button id="zout" aria-label="Zoom out">−</button>
+      <button id="top">Top view</button>
+      <button id="reset">Reset</button>
+    </div>
+  </div>
+  <div class="side glass sheen">
+    <h1>Find your venue</h1>
+    <p>Drag to turn the campus. Tap a place for details.</p>
+    <input id="q" type="search" placeholder="Search: library, nursing, food" aria-label="Search places">
+    <ul id="list"></ul>
+  </div>
+  <aside id="info" class="glass sheen" hidden aria-live="polite">
+    <button id="close" aria-label="Close">×</button>
+    <div id="infoBody"></div>
+  </aside>
+</section>
+
+<style>
+#events{padding:120px max(24px,calc((100% - 1080px)/2));display:grid;grid-template-columns:2fr 3fr;gap:64px;align-items:start}
+#events h2,#visit h2{font-size:clamp(44px,6vw,72px);margin-bottom:20px}
+#rows{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;padding:22px 0;border-bottom:1px solid var(--line)}
+.row h3{font-size:30px}
+.row span{font-size:14px;color:#52525B}
+.row em{font-style:normal;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 9px;margin-left:8px;font-family:'Plus Jakarta Sans',sans-serif;letter-spacing:0;vertical-align:middle}
+.row button{color:var(--accent);font-weight:600;font-size:15px;text-underline-offset:4px}
+.row button:hover{text-decoration:underline}
+@media(max-width:760px){#events{grid-template-columns:1fr;gap:24px;padding:64px 20px}}
+</style>
+<section id="events">
+  <div>
+    <h2>What’s on</h2>
+    <p>Dates and the event list are still to be announced. These entries are samples that show how each event links to its venue.</p>
+  </div>
+  <div id="rows"></div>
+</section>
+
+<style>
+#visit{border-top:1px solid var(--line);padding:120px max(24px,calc((100% - 1080px)/2))}
+#visit p{max-width:560px}
+#visit small{display:block;margin-top:48px;color:#52525B;font-size:13px}
+@media(max-width:760px){#visit{padding:64px 20px}}
+</style>
+<section id="visit">
+  <h2>Getting here</h2>
+  <p>Usha Martin University, Village Narayansoso, near Angara Block Office, Ranchi–Purulia Highway, Angara, Ranchi 835103, Jharkhand.</p>
+  <small>Student prototype. Not an official university website.</small>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// All positions are pixel points traced from the campus layout screenshot. 1 px is about 0.65 m.
+const M=.65, WX=px=>(px-715)*M, WZ=py=>(py-430)*M;
+// EDIT HERE: px,py = place on layout; view = camera distance; top = label height
+const B=[
+ {id:'gate',name:'Main Gate',use:'College entrance',px:152,py:465,top:20,view:98,face:-1.05,ref:'photo',tags:'entry entrance'},
+ {id:'buspark',name:'Bus Parking',use:'Near the main gate',px:196,py:412,top:6,view:150,ref:'layout',tags:'bus transport'},
+ {id:'parking',name:'Parking',use:'Vehicle parking',px:480,py:398,top:5,view:130,ref:'layout',tags:'car bike'},
+ {id:'nescafe',name:'Nescafe',use:'Coffee point',px:484,py:362,top:9,view:90,ref:'layout',tags:'coffee food'},
+ {id:'hundru',name:'Hundru',use:'Girls’ hostel',px:415,py:163,top:23,view:170,ref:'layout',tags:'girls hostel'},
+ {id:'library',name:'Central Library',use:'Between the two hostels',px:447,py:231,top:19,view:150,face:-.7,ref:'layout',tags:'books reading'},
+ {id:'gomti',name:'Gomti',use:'Boys’ hostel',px:501,py:277,top:23,view:170,ref:'layout',tags:'boys hostel'},
+ {id:'dassam',name:'Dassam',use:'Administration and admission cell',px:545,py:585,top:32,view:190,face:-1.62,ref:'photo',tags:'admin office admission'},
+ {id:'workshop',name:'Workshop',use:'Workshop building',px:625,py:668,top:11,view:130,ref:'layout',tags:'lab machine'},
+ {id:'koel',name:'Koel',use:'Cafeteria',px:675,py:694,top:15,view:95,face:2.76,ref:'photo',tags:'food canteen cafe'},
+ {id:'ground',name:'Cricket Ground',use:'Open ground',px:734,py:575,top:4,view:260,ref:'layout',tags:'sports stage play'},
+ {id:'damodar',name:'Damodar',use:'Academic block',px:864,py:588,top:29,view:200,face:-1.98,ref:'photo',tags:'block class'},
+ {id:'baitarni',name:'Baitarni',use:'Engineering block',px:838,py:650,top:29,view:200,face:-1.98,ref:'photo',tags:'engineering btech lab'},
+ {id:'amanat',name:'Amanat',use:'Nursing block',px:918,py:482,top:16,view:150,ref:'pending',tags:'nursing medical'}
+];
+const REF={photo:'Shape modelled from your photo.',layout:'Position from your layout. Shape is estimated until a photo is added.',pending:'Placeholder block. A photo is needed to model it.'};
+const E=[
+ {name:'Registration desk',at:'dassam'},{name:'Main stage',at:'ground'},{name:'Tech challenge',at:'baitarni'},
+ {name:'Health awareness stall',at:'amanat'},{name:'Food court',at:'koel'},{name:'Literary quiz',at:'library'}
+];
+const $=id=>document.getElementById(id), byId=id=>B.find(b=>b.id===id);
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let selected=null, tourTimer=null, fly=()=>{}, mark=()=>{}, topView=()=>{};
+
+function select(id){
+  const b=byId(id); selected=id;
+  const ev=E.filter(e=>e.at===id);
+  $('infoBody').innerHTML=`<h2>${b.name}</h2><p><strong>${b.use}</strong></p>`+
+    (ev.length?`<p>Sample event here: ${ev.map(e=>e.name).join(', ')}</p>`:'')+
+    `<p style="color:#52525B;font-size:13px">${REF[b.ref]}</p>`;
+  $('info').hidden=false;
+  document.querySelectorAll('[data-id]').forEach(n=>n.classList.toggle('on',n.dataset.id===id));
+  mark(id); fly(b);
+}
+function stopTour(){clearInterval(tourTimer);tourTimer=null;$('tour').textContent='Take the tour'}
+function clearSel(){selected=null;$('info').hidden=true;document.querySelectorAll('[data-id]').forEach(n=>n.classList.remove('on'));mark(null)}
+function renderList(){
+  const q=$('q').value.trim().toLowerCase();
+  const hits=B.filter(b=>(b.name+' '+b.use+' '+b.tags).toLowerCase().includes(q));
+  $('list').innerHTML=hits.map(b=>`<li><button data-id="${b.id}" class="${b.id===selected?'on':''}">${b.name}<small>${b.use}</small></button></li>`).join('')||'<li><small>No place matches that.</small></li>';
+}
+$('q').oninput=renderList; renderList();
+$('list').onclick=e=>{const n=e.target.closest('[data-id]');if(n){stopTour();select(n.dataset.id);if(innerWidth<761)$('campus').scrollIntoView()}};
+$('rows').innerHTML=E.map(e=>`<div class="row"><div><h3>${e.name}<em>Sample</em></h3><span>${byId(e.at).name}, ${byId(e.at).use.toLowerCase()}</span></div><button data-go="${e.at}">Show venue</button></div>`).join('');
+$('rows').onclick=e=>{const id=e.target.dataset.go;if(id){stopTour();$('campus').scrollIntoView();select(id)}};
+$('close').onclick=()=>{stopTour();clearSel()};
+$('tour').onclick=()=>{
+  if(tourTimer){stopTour();return}
+  const route=['gate','nescafe','dassam','koel','ground','baitarni','damodar','amanat','gomti','library','hundru'];
+  let i=0; select(route[0]); $('tour').textContent='Stop tour';
+  tourTimer=setInterval(()=>{if(++i>=route.length){stopTour();$('reset').click()}else select(route[i])},3800);
+};
+$('reset').onclick=()=>{stopTour();clearSel();fly(null)};
+$('top').onclick=()=>{stopTour();clearSel();topView()};
+addEventListener('pointermove',e=>document.querySelectorAll('nav,.sheen').forEach(n=>{const r=n.getBoundingClientRect();n.style.setProperty('--mx',e.clientX-r.left+'px');n.style.setProperty('--my',e.clientY-r.top+'px')}));
+
+// ---------- launch screen ----------
+const done=()=>{$('launch').classList.add('gone');setTimeout(()=>$('launch').hidden=true,still?0:900);document.body.style.overflow=''};
+const step=(pc,msg)=>new Promise(res=>{$('bar').style.transform=`scaleX(${pc/100})`;$('pct').textContent=pc+'%';$('msg').textContent=msg;requestAnimationFrame(()=>setTimeout(res,60))});
+let intro=()=>{};
+document.body.style.overflow='hidden';
+$('enter').onclick=()=>{done();intro()};
+
+// ---------- 3D campus ----------
+(async()=>{
+try{
+await step(15,'Surveying the campus');
+const cv=$('scene'), R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+const small=innerWidth<761;
+R.setPixelRatio(Math.min(devicePixelRatio,small?1.5:2));
+R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap;
+const aniso=R.capabilities.getMaxAnisotropy();
+const S=new THREE.Scene(); S.background=new THREE.Color(0xDCE8F1); S.fog=new THREE.Fog(0xDCE8F1,900,2600);
+const cam=new THREE.PerspectiveCamera(38,1,2,5000);
+S.add(new THREE.HemisphereLight(0xffffff,0xe6dccb,1.16));
+const sun=new THREE.DirectionalLight(0xfff0d8,.78); sun.castShadow=true; sun.shadow.mapSize.set(small?2048:4096,small?2048:4096); sun.shadow.bias=-.0004; sun.shadow.normalBias=.35; S.add(sun,sun.target);
+
+let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const mats={}, mat=c=>mats[c]||(mats[c]=new THREE.MeshLambertMaterial({color:c}));
+const picks=[];
+function add(m,g,id){m.castShadow=m.receiveShadow=true;g.add(m);if(id){m.userData.id=id;picks.push(m)}return m}
+function box(g,id,w,h,d,c,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),typeof c==='object'?c:mat(c));m.position.set(x,y,z);return add(m,g,id)}
+function cyl(g,id,r,h,c,x,y,z,seg=14){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg),mat(c));m.position.set(x,y,z);return add(m,g,id)}
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=aniso;return t}
+
+// facade painters, drawn in metres
+const P=11;
+let shine=null;
+function pane(x,l,t,w,h,glass,frame='#fbfaf6'){if(shine){shine.fillStyle='#fff';shine.fillRect(l,t,w,h)}x.fillStyle=frame;x.fillRect(l-.18,t-.18,w+.36,h+.36);const g=x.createLinearGradient(l,t,l+w,t+h);g.addColorStop(0,glass[0]);g.addColorStop(1,glass[1]);x.fillStyle=g;x.fillRect(l,t,w,h);x.fillStyle=frame;x.fillRect(l+w/2-.06,t,.12,h)}
+const BLUE=['#5C9BB8','#1F4E6B'], DARK=['#7C93A3','#33444F'], GREEN=['#6FB495','#1E5C47'];
+const STYLE={
+ dassam(x,W,H,fh){x.fillStyle='#EEF0EE';x.fillRect(0,0,W,H);const n=Math.max(1,Math.round(W/9)),bw=W/n;
+  for(let i=0;i<n;i++){x.fillStyle=i%2?'#E3E7E5':'#F5F6F3';x.fillRect(i*bw,0,bw,H);
+   for(let f=0;f<Math.round(H/fh);f++){const t=H-(f+1)*fh+.7;pane(x,i*bw+.8,t+.3,1.3,1.8,DARK);pane(x,i*bw+bw*.40,t,bw*.22,fh-1,BLUE);pane(x,i*bw+bw*.70,t,bw*.22,fh-1,BLUE)}}},
+ cream(x,W,H,fh){x.fillStyle='#EBDFCD';x.fillRect(0,0,W,H);const n=Math.max(1,Math.round(W/3.6)),bw=W/n;
+  for(let f=0;f<Math.round(H/fh);f++){const t=H-(f+1)*fh;x.fillStyle='#F6EEE0';x.fillRect(0,t,W,.35);for(let i=0;i<n;i++)pane(x,i*bw+bw*.28,t+1,bw*.44,fh-1.8,DARK)}},
+ green(x,W,H,fh){x.fillStyle='#2C7358';x.fillRect(0,0,W,H);for(let l=.2;l<W;l+=1.6)for(let t=.2;t<H;t+=1.9)pane(x,l,t,1.2,1.5,GREEN,'#DCE8DF')},
+ blue(x,W,H){x.fillStyle='#235F80';x.fillRect(0,0,W,H);for(let l=.2;l<W;l+=1.9)for(let t=.2;t<H;t+=1.8)pane(x,l,t,1.6,1.5,BLUE,'#B9D3DE')},
+ koel(x,W,H,fh){x.fillStyle='#ECDFC4';x.fillRect(0,0,W,H);x.fillStyle='#DCCDAE';for(let t=.9;t<H;t+=.9)x.fillRect(0,t,W,.07);
+  const n=Math.max(1,Math.round(W/4.5)),bw=W/n;for(let f=0;f<Math.round(H/fh);f++)for(let i=0;i<n;i++){const t=H-(f+1)*fh+1;x.fillStyle='#fff';x.fillRect(i*bw+bw*.2,t-.5,bw*.6,.35);pane(x,i*bw+bw*.28,t,bw*.44,fh-1.7,DARK)}},
+ doors(x,W,H){STYLE.koel(x,W,H,H*2);x.fillStyle='#ECDFC4';x.fillRect(0,0,W,H);for(let l=1;l<W-2;l+=2.4)pane(x,l,1,2,H-1,DARK)},
+ hostel(x,W,H,fh){x.fillStyle='#EDEAE3';x.fillRect(0,0,W,H);const n=Math.max(1,Math.round(W/4)),bw=W/n;
+  for(let f=0;f<Math.round(H/fh);f++){const t=H-(f+1)*fh;x.fillStyle='#D8D2C6';x.fillRect(0,t,W,.3);for(let i=0;i<n;i++)pane(x,i*bw+bw*.25,t+.9,bw*.5,fh-1.7,DARK)}}
+};
+const faceCache={};
+function face(style,w,h,fh){const k=style+w+'_'+h;if(faceCache[k])return faceCache[k];
+  const cw=Math.min(2048,w*P|0),ch=Math.min(1024,h*P|0);
+  const map=canvasTex(cw,ch,x=>{x.scale(cw/w,ch/h);STYLE[style](x,w,h,fh);const g=x.createLinearGradient(0,h-6,0,h);g.addColorStop(0,'rgba(60,45,30,0)');g.addColorStop(1,'rgba(60,45,30,.2)');x.fillStyle=g;x.fillRect(0,h-6,w,6)});
+  const gloss=canvasTex(cw,ch,x=>{x.scale(cw/w,ch/h);x.fillStyle='#000';x.fillRect(0,0,w,h);shine=x;STYLE[style](document.createElement('canvas').getContext('2d'),w,h,fh);shine=null});
+  return faceCache[k]=new THREE.MeshPhongMaterial({map,specularMap:gloss,specular:0x9fb4c8,shininess:38});}
+function block(g,id,style,w,h,d,x,z,y0=0,fh=3.6,roof=0xC9C2B4){
+  const a=face(style,d,h,fh),b=face(style,w,h,fh),t=mat(roof);
+  box(g,id,w,h,d,[a,a,t,t,b,b],x,y0+h/2,z);
+  relief(g,style,w,h,d,x,z,y0,fh);
+}
+function parapet(g,id,w,d,x,y,z,c){[[w+.6,.9,x,z+d/2],[w+.6,.9,x,z-d/2]].forEach(([a,h,px,pz])=>box(g,id,a,h,.6,c,px,y+h/2,pz));[x-w/2,x+w/2].forEach(px=>box(g,id,.6,.9,d,c,px,y+.45,z))}
+function sign(g,text,w,h,x,y,z,color,bg){
+  const t=canvasTex(1024,Math.round(1024*h/w),(c,cw,ch)=>{if(bg){c.fillStyle=bg;c.fillRect(0,0,cw,ch)}c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';c.font=`700 ${ch*.78}px Arial`;c.fillText(text,cw/2,ch*.54,cw*.94)});
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,alphaTest:.35}));m.position.set(x,y,z);g.add(m)}
+function gable(g,id,w,d,rise,c,x,y,z){const s=new THREE.Shape([new THREE.Vector2(-d/2,0),new THREE.Vector2(d/2,0),new THREE.Vector2(0,rise)]);const geo=new THREE.ExtrudeGeometry(s,{depth:w,bevelEnabled:false});geo.translate(0,0,-w/2);geo.rotateY(Math.PI/2);const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);add(m,g,id)}
+function group(px,py,yaw=0){const g=new THREE.Group();g.position.set(WX(px),0,WZ(py));g.rotation.y=yaw;S.add(g);return g}
+
+// raised window shades, sills and ledges, so facades cast real shadows
+function relief(g,style,w,h,d,x,z,y0,fh){
+  const list=[], faces=[[w,0,d/2,0],[w,0,-d/2,0],[d,w/2,0,1],[d,-w/2,0,1]];
+  const put=(side,ox,oz,u,y,len,th,out)=>{const sx=Math.sign(ox),sz=Math.sign(oz);list.push(side?[x+ox+sx*out/2,y,z+u,out,th,len]:[x+u,y,z+oz+sz*out/2,len,th,out])};
+  faces.forEach(([W,ox,oz,side])=>{
+    const floors=Math.round(h/fh);
+    if(style==='dassam'){const n=Math.max(1,Math.round(W/9)),bw=W/n;
+      for(let i=0;i<=n;i++)put(side,ox,oz,-W/2+i*bw,y0+h/2,.7,h,.7);
+      for(let f=1;f<floors;f++)put(side,ox,oz,0,y0+f*fh,W,.22,.35);return}
+    const cfg={cream:[3.6,.44,.8,1],hostel:[4,.5,.8,.9],koel:[4.5,.44,.7,1]}[style];if(!cfg)return;
+    const[bay,frac,lo,hi]=cfg,n=Math.max(1,Math.round(W/bay)),bw=W/n;
+    for(let f=0;f<floors;f++){
+      for(let i=0;i<n;i++){const u=-W/2+(i+.5)*bw;put(side,ox,oz,u,y0+(f+1)*fh-hi+.25,bw*frac+.5,.2,.7);put(side,ox,oz,u,y0+f*fh+lo-.1,bw*frac+.3,.16,.35)}
+      if(f)put(side,ox,oz,0,y0+f*fh,W+.3,.25,.28);
+    }
+    put(side,ox,oz,0,y0+.45,W+.2,.9,.3);
+  });
+  const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat(style==='dassam'?0xF7F8F5:style==='hostel'?0xDCD6CA:0xF5ECD9),list.length),q=new THREE.Object3D();
+  list.forEach(([a,b,c,sx,sy,sz],i)=>{q.position.set(a,b,c);q.scale.set(sx,sy,sz);q.updateMatrix();im.setMatrixAt(i,q.matrix)});
+  im.castShadow=im.receiveShadow=true;g.add(im);
+}
+function rooftop(g,id,x,y,z,w,d){
+  box(g,id,5,2.8,4,0xD9D3C6,x-w*.22,y+1.4,z-d*.15);box(g,id,5.6,.35,4.6,0xB9B2A3,x-w*.22,y+2.95,z-d*.15);
+  for(let i=0;i<3;i++){const tx=x+w*.1+i*3.2,tz=z-d*.22;box(g,id,2.4,.5,2.4,0x8D867A,tx,y+.25,tz);cyl(g,id,1.15,2.1,0x26282B,tx,y+1.55,tz)}
+  for(let i=0;i<4;i++)box(g,id,1.6,.8,1.1,0xBFC3C6,x-w*.3+i*2.6,y+.4,z+d*.24);
+}
+
+// Dassam: white, tall blue glazing, glass entrance tower
+{const g=group(546,585,-1.62),id='dassam';
+ block(g,id,'dassam',68,23,22,0,0);parapet(g,id,68,22,0,23,0,0xE9EBE8);
+ [-31,-8,12,31].forEach(x=>block(g,id,'dassam',8,25.5,24,x,0));
+ block(g,id,'blue',11,23,3,-19,12.4,4);box(g,id,13,1.2,4.4,0xF4F5F2,-19,27.4,12.4);
+ box(g,id,15,.9,8,0xF4F5F2,-19,8,15);[-25,-21,-17,-13].forEach(x=>cyl(g,id,.45,8,0xF4F5F2,x,4,18.4));
+ block(g,id,'blue',11,6,1,-19,11.6);
+ block(g,id,'dassam',20,23,26,24,-22);parapet(g,id,20,26,24,23,-22,0xE9EBE8);
+ rooftop(g,id,8,23,0,36,20);rooftop(g,id,24,23,-24,18,22);
+ [0,1,2].forEach(i=>box(g,id,18-i*1.5,.3,4-i,0xBDBAB2,-19,.15+i*.3,20-i*.5));
+ [-22,-19,-16].forEach(x=>box(g,id,2.4,4,.2,0x33566B,x,2.9,14.1));}
+
+// Damodar and Baitarni: one cream block facing the ground
+{const g=group(850,620,-1.98), white=0xF7F1E4, cream=0xE9DCC8;
+ block(g,'damodar','cream',24,21,22,-38,1);parapet(g,'damodar',24,22,-38,21,1,white);
+ block(g,'damodar','cream',16,21,20,-18,0);
+ const bay=new THREE.Mesh(new THREE.CylinderGeometry(8,8,22,24,1,false,-Math.PI/2,Math.PI),mat(cream));bay.position.set(-18,11,9);bay.scale.z=.45;add(bay,g,'damodar');
+ [-22,-18,-14].forEach((x,i)=>block(g,'damodar','green',2.4,12,.5,x,i===1?12.7:12.3,8));
+ cyl(g,'damodar',8.6,1.6,white,-18,22.6,9,24).scale.z=.5;
+ box(g,'damodar',18,1.4,9,white,-18,8,15);[-26,-22,-18,-14,-10].forEach(x=>cyl(g,'damodar',.6,8,white,x,4,18.8));
+ block(g,'baitarni','cream',38,21,18,9,-1);parapet(g,'baitarni',38,18,9,21,-1,white);
+ block(g,'baitarni','green',38,7.4,.6,9,8.2);box(g,'baitarni',38.4,1,3.6,white,9,7.9,9.4);
+ for(let x=-9;x<=27;x+=4.5)cyl(g,'baitarni',.5,7.5,white,x,3.75,10.6);
+ block(g,'baitarni','cream',22,22.4,24,39,2);parapet(g,'baitarni',22,24,39,22.4,2,white);
+ sign(g,'DAMODAR',14,2.6,-39,23.8,12.2,'#C4202B');sign(g,'BAITARNI',15,2.6,39,25.2,14.2,'#C4202B');
+ box(g,null,112,.3,5,0xD8D0C0,0,.15,21);
+ rooftop(g,'damodar',-38,21,0,22,20);rooftop(g,'baitarni',8,21,-1,34,16);rooftop(g,'baitarni',39,22.4,0,20,20);
+ [-26,-22,-18,-14,-10].forEach(x=>{box(g,'damodar',1.7,.5,1.7,white,x,7.1,18.8);box(g,'damodar',1.7,.5,1.7,white,x,.55,18.8)});
+ for(let x=-9;x<=27;x+=4.5){box(g,'baitarni',1.4,.45,1.4,white,x,7.2,10.6);box(g,'baitarni',1.4,.45,1.4,white,x,.5,10.6)}
+ [0,1,2].forEach(i=>box(g,'damodar',20-i*1.6,.3,5-i*1.4,0xCFC6B4,-18,.15+i*.3,21-i*.7));}
+
+// Koel cafeteria
+{const g=group(675,694,2.76),id='koel';
+ block(g,id,'koel',32,8,12,0,-3);gable(g,id,33,13.4,2,0x8A8F93,0,8,-3);box(g,id,33.4,.5,13.8,0xB5603F,0,8,-3);
+ block(g,id,'doors',18,4.6,6,5,5,0,4.6,0xD9CCB0);box(g,id,20,.9,7.4,0xF3EAD6,5,5,5.4);
+ [0,.35,.7].forEach((y,i)=>box(g,id,18-i,.35,4-i*1.2,0x6F7276,5,y+.17,9.6-i*.6));
+ block(g,id,'koel',9,4.6,5,-9,4.6,0,4.6);
+ sign(g,'CAFETERIA',12,1.9,3,6.5,9.2,'#C4202B');[7,12.4].forEach(x=>box(g,id,.25,4,.25,0x222222,x,9.6,1.6));sign(g,'KOEL',8,2.8,9.7,11.8,1.8,'#C4202B');
+ for(let i=0;i<12;i++){box(g,id,3,.25,.9,0x6F7276,19,.35*i+.2,7-i*.75);box(g,id,.14,1.1,.14,0x2F6FB0,20.4,.35*i+.9,7-i*.75)}
+ box(g,id,4,.3,5,0x6F7276,18.5,4.4,-3);[-.5,-5.5].forEach(z=>box(g,id,.3,4.4,.3,0x4C5A66,20.3,2.2,z));box(g,id,.14,.14,5,0x2F6FB0,20.4,5.5,-3);
+ for(let x=-15;x<=15;x+=2){const m=box(g,id,.18,.18,7,0x6D7276,x,9.15,.2);m.rotation.x=.29}
+ [-3,.2,3.4,6.6,9.8,13].forEach(x=>box(g,id,.16,3.4,.16,0xF8F7F2,x,2.8,8.1));box(g,id,18,.16,.16,0xF8F7F2,5,4.1,8.1);}
+
+// Main gate: fluted cream columns and blue lettering
+{const g=group(152,465,-1.05),id='gate',c=0xE8D9B8;
+ [-1,1].forEach(s=>{block(g,id,'koel',7,10,7,s*15,-1,0,5,0xE8D9B8);box(g,id,5,7,6,c,s*20.8,3.5,-1);[11.4,15.6].forEach(x=>{cyl(g,id,1,11,0xF6F1E2,s*x,5.5,3.6,12);box(g,id,2.6,.7,2.6,0xE8D9B8,s*x,.35,3.6)});
+  box(g,id,26,2.4,.8,0xD9CCAA,s*36,1.2,-1);for(let x=24;x<49;x+=1.6)box(g,id,.18,2.2,.18,0x25262A,s*x,3.5,-1)});
+ box(g,id,39,1,10,0xF0E6CC,0,11.5,.5);box(g,id,36,2.8,8,c,0,13.4,.5);box(g,id,38,.7,9,0xF0E6CC,0,15.1,.5);
+ [-15.6,-11.4,11.4,15.6].forEach(x=>{box(g,id,2.5,.5,2.5,0xF0E6CC,x,10.75,3.6);cyl(g,id,1.25,.35,0xF6F1E2,x,.9,3.6);for(let a=0;a<12;a++)cyl(g,id,.09,9.4,0xD8D0BC,x+Math.sin(a*.524),5.8,3.6+Math.cos(a*.524),5)});
+ [-1,1].forEach(sd=>{box(g,null,22,1,1.4,0x4F6B37,sd*32,.5,8);box(g,null,1.4,1,12,0x4F6B37,sd*21,.5,9);box(g,null,22,.15,11,0x7F9A52,sd*32,.1,2.6);cyl(g,id,.35,1.4,0xE3A92B,sd*9.5,.7,2.4,8);box(g,id,7,.25,.5,0xB8A981,sd*15,5,2.6)});
+ for(let x=-8.2;x<=8.3;x+=2.05)if(Math.abs(x)>.9){const k=new THREE.Mesh(new THREE.ConeGeometry(.22,.6,6),mat(0xC9A24A));k.position.set(x,4.95,0);g.add(k)}
+ sign(g,'USHA MARTIN UNIVERSITY',28,2.4,0,13.4,4.56,'#1B3FA0');
+ [-9.5,0,9.5].forEach(x=>box(g,id,1.4,6,1.4,c,x,3,0));for(let x=-8;x<=8.2;x+=1.1)if(Math.abs(x)>.9){box(g,id,.18,4.6,.18,0x1D1E22,x,2.3,0)}
+ [-4.8,4.8].forEach(x=>{box(g,id,8,.22,.22,0x1D1E22,x,4.6,0);box(g,id,8,.22,.22,0x1D1E22,x,1,0)});}
+
+await step(38,'Raising the buildings');
+// Hostels: courtyard blocks
+function ring(id,px,py,yaw,w,d){const g=group(px,py,yaw),t=10,h=18;
+ [[w,t,0,d/2-t/2],[w,t,0,-d/2+t/2],[t,d-2*t,-w/2+t/2,0],[t,d-2*t,w/2-t/2,0]].forEach(([a,b,x,z])=>{block(g,id,'hostel',a,h,b,x,z);parapet(g,id,a,b,x,h,z,0xE4E0D8)});
+ box(g,id,7,4,7,0xDDD7CB,0,h+2,-d/2+t/2);rooftop(g,id,0,h,d/2-t/2,w-6,t);
+ for(let f=1;f<5;f++){box(g,id,w-8,.25,1.5,0xCFC8B9,0,f*3.6,d/2+.75);box(g,id,w-8,.12,.12,0x5E6670,0,f*3.6+1.1,d/2+1.45);for(let x=-(w-8)/2;x<=(w-8)/2;x+=1.4)box(g,id,.08,1,.08,0x5E6670,x,f*3.6+.6,d/2+1.45)}
+ box(g,id,6,.5,4,0xE8E3D8,0,4,d/2+2);[-2.6,2.6].forEach(x=>cyl(g,id,.3,4,0xE8E3D8,x,2,d/2+3.6));box(g,id,3.4,3,.2,0x4A5560,0,1.5,d/2+.25)}
+ring('hundru',415,163,.04,36,38);ring('gomti',501,278,.2,31,42);
+
+// Central library: red pitched roof
+{const g=group(447,231,.85),id='library';
+ block(g,id,'koel',40,10,24,0,0,0,5);gable(g,id,43,28,6,0xB4503C,0,10,0);
+ box(g,id,18,.8,5,0xF1E8D4,0,6,14);for(let x=-8;x<=8;x+=4){cyl(g,id,.45,6,0xF6F0E0,x,3,15.6);box(g,id,1.2,.35,1.2,0xF6F0E0,x,5.5,15.6)}
+ box(g,id,44,.35,.5,0x8E3B2D,0,16,0);[0,1,2].forEach(i=>box(g,id,19-i,.3,5-i*1.3,0xC9C2B2,0,.15+i*.3,16-i*.6));}
+
+// Workshop, Nescafe, Amanat
+{const g=group(625,668,-.38);block(g,'workshop','hostel',29,4.6,10,0,0,0,4.6);gable(g,'workshop',30,11.4,2.4,0x9AA1A6,0,4.6,0)}
+{const g=group(484,362,.35),id='nescafe';box(g,id,7,3.2,5,0xF3EEE4,0,1.6,0);box(g,id,9,.5,7.4,0xB3231F,0,3.6,.6);sign(g,'NESCAFE',6,1.3,0,4.6,3,'#fff','#B3231F');
+ [-5,5].forEach(x=>{cyl(g,id,.12,2.4,0x555555,x,1.2,5);const u=new THREE.Mesh(new THREE.ConeGeometry(2.2,1,10),mat(0xC4352B));u.position.set(x,2.8,5);add(u,g,id)})}
+{const g=group(918,482,-.15),id='amanat',ghost=new THREE.MeshLambertMaterial({color:0xF4F1EA,transparent:true,opacity:.78});
+ box(g,id,38,11,20,ghost,0,5.5,0);const e=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(38,11,20)),new THREE.LineBasicMaterial({color:0x7A7468}));e.position.y=5.5;g.add(e)}
+
+// parked vehicles
+function car(id,px,py,yaw,c,l,h){const g=group(px,py,yaw);box(g,id,l,h*.55,2.2,c,0,h*.4,0);box(g,id,l*(l>6?.96:.55),h*.45,2.1,l>6?c:0x38424C,0,h*.88,0);[-l*.32,l*.32].forEach(x=>box(g,id,1,.9,2.4,0x1C1C1E,x,.45,0))}
+for(let i=0;i<4;i++)car('buspark',180+i*13,414-i*4,1.25,0xE9B22C,11,3.2);
+for(let i=0;i<12;i++)car('parking',468+(i%4)*7,388+Math.floor(i/4)*10,1.5,[0xE8E8EA,0x9A2A2A,0x2D4A74,0x55585E][i%4],4.4,1.7);
+
+await step(55,'Laying roads and the ground');
+// ---------- ground, painted from the layout ----------
+const BOUND=[[362,72],[380,69],[443,93],[448,180],[520,260],[542,292],[532,335],[560,385],[576,410],[700,478],[810,495],[830,445],[960,345],[946,318],[972,320],[970,362],[1060,375],[1086,372],[1105,405],[1118,382],[1205,382],[1215,343],[1245,345],[1262,372],[1312,377],[1285,500],[1255,600],[1128,550],[1090,640],[1032,632],[1015,690],[975,682],[960,710],[866,686],[855,712],[778,705],[768,750],[712,745],[684,793],[668,790],[678,725],[505,660],[462,448],[478,362],[425,375],[410,382],[410,425],[355,425],[345,475],[235,455],[202,532],[150,505],[125,455],[165,380],[275,408],[285,335],[325,392],[405,378],[395,280],[380,243],[325,232],[305,165],[368,138]];
+const ROADS=[[9,[[140,474],[170,456],[280,418],[400,380],[455,352],[497,336]]],[6,[[497,336],[466,308],[428,274],[398,226],[378,190],[372,150]]],[7,[[497,336],[520,368],[528,430],[540,495],[588,520],[608,570],[638,632],[690,668],[712,698],[690,742],[676,800],[668,860]]],[5,[[690,668],[742,682],[800,665],[900,590],[958,505],[965,420],[992,390]]],[4,[[800,665],[760,668]]]];
+const HWY=[[-60,150],[0,235],[62,340],[122,445],[165,555],[232,660],[305,800],[350,900]];
+const POND=[[385,545],[462,540],[470,645],[455,655],[385,650],[376,600]];
+const X0=-180,Y0=-120,GW=1680,GH=1040,K=small?1.6:2.4;
+const path=(x,pts,close)=>{x.beginPath();pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));if(close)x.closePath()};
+const gtex=canvasTex(GW*K,GH*K,x=>{
+ x.scale(K,K);x.translate(-X0,-Y0);x.fillStyle='#A29C74';x.fillRect(X0,Y0,GW,GH);
+ const fields=['#B3A57C','#97996B','#BDA886','#8C9460','#AA9470'];
+ for(let a=X0;a<X0+GW;a+=46)for(let b=Y0;b<Y0+GH;b+=36){x.fillStyle=fields[rnd()*5|0];x.beginPath();x.moveTo(a+rnd()*8,b+rnd()*6);x.lineTo(a+46,b+rnd()*8);x.lineTo(a+44+rnd()*6,b+36);x.lineTo(a+rnd()*8,b+34);x.fill()}
+ path(x,BOUND,true);x.fillStyle='#B9AE85';x.fill();
+ x.save();x.clip();for(let i=0;i<2600;i++){x.fillStyle=['rgba(120,140,70,.22)','rgba(180,140,100,.2)','rgba(90,115,60,.18)'][i%3];x.beginPath();x.arc(X0+rnd()*GW,Y0+rnd()*GH,2+rnd()*9,0,7);x.fill()}x.restore();
+ x.fillStyle='#C7A57F';x.beginPath();x.ellipse(1040,485,70,46,.2,0,7);x.fill();
+ path(x,BOUND,true);x.strokeStyle='#E8B93E';x.lineWidth=3;x.stroke();
+ x.fillStyle='#5E7A4C';x.fillRect(826,468,46,50);
+ path(x,POND,true);x.fillStyle='#2C4A52';x.fill();x.strokeStyle='#8C8A6C';x.lineWidth=6;x.stroke();
+ x.beginPath();x.arc(734,575,93,0,7);x.fillStyle='#7FA64A';x.fill();x.save();x.clip();x.fillStyle='rgba(255,255,255,.07)';for(let a=640;a<830;a+=20)x.fillRect(a,480,10,190);x.restore();
+ x.strokeStyle='#EDE8D6';x.lineWidth=2;x.stroke();x.fillStyle='#C9AE7C';x.fillRect(728,552,12,46);
+ x.fillStyle='#8F8B84';x.fillRect(458,374,46,48);x.fillStyle='#A9A397';x.beginPath();x.ellipse(196,414,38,24,-.3,0,7);x.fill();
+ x.lineCap=x.lineJoin='round';
+ ROADS.forEach(([w,p])=>{path(x,p);x.strokeStyle='#E6E0D2';x.lineWidth=w+4;x.stroke();x.strokeStyle='#BDB7AA';x.lineWidth=w;x.stroke()});
+ path(x,HWY);x.strokeStyle='#55575C';x.lineWidth=17;x.stroke();x.strokeStyle='#F2EFE4';x.lineWidth=1;x.setLineDash([8,8]);x.stroke();
+});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(GW*M,GH*M),new THREE.MeshLambertMaterial({map:gtex}));
+ground.rotation.x=-Math.PI/2;ground.position.set(WX(X0+GW/2),0,WZ(Y0+GH/2));ground.receiveShadow=true;S.add(ground);
+
+const base=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),mat(0xA29C74));base.rotation.x=-Math.PI/2;base.position.y=-1.5;S.add(base);
+
+await step(76,'Planting trees');
+// ---------- trees and village houses ----------
+const inPoly=(p,a,b)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[xi,yi]=p[i],[xj,yj]=p[j];if(yi>b!==yj>b&&a<(xj-xi)*(b-yi)/(yj-yi)+xi)c=!c}return c};
+const spots=[];
+const FOREST=[[440,-120],[1040,-120],[930,200],[880,330],[820,470],[690,455],[590,395],[555,330],[535,262],[455,150]];
+const FOREST2=[[130,-120],[420,-120],[355,70],[240,110]];
+[[FOREST,small?900:2000],[FOREST2,small?200:450]].forEach(([poly,n])=>{let k=0;while(k<n){const a=X0+rnd()*GW,b=Y0+rnd()*640;if(inPoly(poly,a,b)&&!inPoly(BOUND,a,b)){spots.push([a,b,.8+rnd()*.7]);k++}}});
+for(let i=0;i<(small?300:700);i++){const a=X0+rnd()*GW,b=Y0+rnd()*GH;if(!inPoly(BOUND,a,b)&&!inPoly(POND,a,b))spots.push([a,b,.6+rnd()*.7])}
+ROADS[0][1].slice(0,5).forEach(([a,b],i,p)=>{if(!i)return;const[c,d]=p[i-1];for(let t=.1;t<1;t+=.16){const x=c+(a-c)*t,y=d+(b-d)*t;spots.push([x-4,y-12,.7],[x+4,y+12,.7])}});
+for(let i=spots.length-1;i>=0;i--)if(Math.hypot(spots[i][0]-152,spots[i][1]-465)<48)spots.splice(i,1);
+const crown=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.4,1),new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true}),spots.length);
+const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.35,.5,3,5),mat(0x6F5A43),spots.length);
+const o=new THREE.Object3D(), greens=[0x55743E,0x688548,0x476636,0x7B924F].map(c=>new THREE.Color(c));
+spots.forEach(([a,b,s],i)=>{o.position.set(WX(a),3.8*s,WZ(b));o.scale.set(s,s*(.85+rnd()*.4),s);o.rotation.y=rnd()*6;o.updateMatrix();crown.setMatrixAt(i,o.matrix);crown.setColorAt(i,greens[i%4]);o.position.y=1.5*s;o.updateMatrix();trunk.setMatrixAt(i,o.matrix)});
+crown.castShadow=true;S.add(crown,trunk);
+[[40,300],[55,275],[1120,600],[1150,620],[1180,605],[1210,640],[1140,660],[300,690],[330,700],[420,720],[460,700],[560,730],[600,750],[1290,330],[1310,460],[800,740],[870,750],[230,580],[1060,700],[520,700]].forEach(([a,b])=>{for(let i=0;i<4;i++){const g=group(a+rnd()*50-25,b+rnd()*34-17,rnd()*3),w=6+rnd()*5;box(g,null,w,3.4,6,[0xE9E2D4,0xD9C7AE,0xCFD8DC][i%3],0,1.7,0);gable(g,null,w+1,7,2,[0x9A5B45,0x7D8287][i%2],0,3.4,0)}});
+
+const lamps=[];ROADS.slice(0,3).forEach(([rw,p])=>p.forEach(([a,b],i)=>{if(!i)return;const[c,d]=p[i-1],len=Math.hypot(a-c,b-d);for(let t=18;t<len;t+=34){const k=t/len,nx=-(b-d)/len,ny=(a-c)/len;lamps.push([c+(a-c)*k+nx*(rw/2+3),d+(b-d)*k+ny*(rw/2+3)])}}));
+lamps.filter(([a,b])=>Math.hypot(a-675,b-694)>45).forEach(([a,b])=>{const g=group(a,b);cyl(g,null,.16,6,0x4A4E55,0,3,0,6);box(g,null,1.2,.3,.5,0xF3EBCF,0,6.1,0)});
+await step(92,'Placing labels');
+
+// ---------- selection, labels, camera ----------
+const halo=new THREE.Mesh(new THREE.RingGeometry(.94,1,64),new THREE.MeshBasicMaterial({color:0xB8472A,transparent:true,opacity:.75,side:THREE.DoubleSide,depthWrite:false}));
+halo.rotation.x=-Math.PI/2;halo.visible=false;S.add(halo);
+const RAD={gate:34,buspark:30,parking:20,nescafe:11,hundru:32,library:30,gomti:32,dassam:48,workshop:19,koel:24,ground:62,damodar:36,baitarni:40,amanat:27};
+mark=id=>{halo.visible=!!id;if(id){const b=byId(id);halo.position.set(WX(b.px),.6,WZ(b.py));halo.scale.setScalar(RAD[id])}};
+const pri=['dassam','gate','baitarni','koel','library','amanat','damodar','hundru','gomti','ground'];
+const tags=B.map(b=>{const t=document.createElement('button');t.className='tag';t.dataset.id=b.id;t.textContent=b.name;t.tabIndex=-1;t.onclick=()=>{stopTour();select(b.id)};$('labels').appendChild(t);return{id:b.id,t,p:new THREE.Vector3(WX(b.px),b.top,WZ(b.py)),k:(pri.indexOf(b.id)+1)||99}}).sort((a,b)=>a.k-b.k);
+
+let W=1,H=1,home={};
+const homeView=()=>{const a=cam.aspect,wide=innerWidth>760;return{a:0,e:wide?.86:1.1,r:wide?Math.max(790,1300/a):Math.max(700,950/a),x:wide?-160:-45,z:10}};
+const now={a:0,e:.86,r:800,x:0,z:0}, goal={...now};
+function size(){W=cv.clientWidth;H=cv.clientHeight;R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();home=homeView();if(!selected)Object.assign(goal,home)}
+addEventListener('resize',size); size(); Object.assign(now,goal);
+fly=b=>{
+  if(!b){Object.assign(goal,home);return}
+  goal.x=WX(b.px);goal.z=WZ(b.py);goal.r=b.view/Math.min(cam.aspect,1);goal.e=b.id==='gate'||b.id==='koel'?.22:.5;
+  if(b.face!==undefined){const t=b.face+.35;goal.a=t+Math.round((now.a-t)/(2*Math.PI))*2*Math.PI}
+};
+topView=()=>Object.assign(goal,home,{a:Math.round(now.a/(2*Math.PI))*2*Math.PI,e:1.55,r:home.r*.97});
+const zoom=k=>goal.r=Math.min(1900,Math.max(45,goal.r*k));
+$('zin').onclick=()=>zoom(.75); $('zout').onclick=()=>zoom(1.33);
+cv.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoom(1+e.deltaY*.01)}},{passive:false});
+const pts=new Map(); let moved=0, pinch=0;
+cv.onpointerdown=e=>{pts.set(e.pointerId,e);cv.setPointerCapture(e.pointerId);moved=0;cv.classList.add('drag');stopTour()};
+cv.onpointermove=e=>{
+  const p=pts.get(e.pointerId); if(!p)return;
+  const dx=e.clientX-p.clientX, dy=e.clientY-p.clientY; pts.set(e.pointerId,e); moved+=Math.abs(dx)+Math.abs(dy);
+  if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch)zoom(pinch/d);pinch=d;return}
+  goal.a-=dx*.006; goal.e=Math.min(1.55,Math.max(.1,goal.e+dy*.004));
+};
+const ray=new THREE.Raycaster();
+cv.onpointerup=cv.onpointercancel=e=>{
+  pts.delete(e.pointerId); pinch=0; cv.classList.remove('drag');
+  if(e.type==='pointerup'&&moved<6){const r=cv.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/W*2-1,y:-(e.clientY-r.top)/H*2+1},cam);const hit=ray.intersectObjects(picks)[0];if(hit)select(hit.object.userData.id)}
+};
+const v=new THREE.Vector3(); let span=0;
+let last=0;
+(function frame(ts=0){
+  const k=still?1:1-Math.pow(.94,Math.min(120,ts-last||16)*.06);last=ts;
+  for(const key in now)now[key]+=(goal[key]-now[key])*k;
+  cam.position.set(now.x+now.r*Math.cos(now.e)*Math.sin(now.a),now.r*Math.sin(now.e),now.z+now.r*Math.cos(now.e)*Math.cos(now.a));
+  cam.lookAt(now.x,5,now.z); cam.updateMatrixWorld();
+  // keep shadows sharp around what is on screen
+  span=Math.min(520,Math.max(90,now.r*.55));
+  sun.target.position.set(now.x,0,now.z);sun.position.set(now.x-320,420,now.z+240);
+  Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:50,far:1400});sun.shadow.camera.updateProjectionMatrix();
+  S.fog.near=now.r+170;S.fog.far=now.r+850;
+  R.render(S,cam);
+  const used=[];
+  [...tags].sort((a,b)=>(b.id===selected)-(a.id===selected)||a.k-b.k).forEach(({t,p,id})=>{
+    v.copy(p).project(cam);const x=(v.x+1)/2*W,y=(1-v.y)/2*H,w=t.offsetWidth||80;
+    const clash=v.z>1||used.some(u=>Math.abs(u.x-x)<(u.w+w)/2&&Math.abs(u.y-y)<27);
+    t.style.visibility=(selected?id!==selected:clash)?'hidden':'visible';if(!clash)used.push({x,y,w});
+    t.style.transform=`translate(-50%,-100%) translate(${x}px,${y}px)`;
+  });
+  requestAnimationFrame(frame);
+})();
+await step(100,'Campus ready');
+intro=()=>{if(!still)Object.assign(now,{a:-.9,e:1.15,r:home.r*1.9,x:home.x,z:home.z})};
+$('enter').disabled=false;$('enter').focus({preventScroll:true});
+}catch(err){console.error(err);$('fail').hidden=false;done()}
+})();
+</script>
+</body>
+</html>

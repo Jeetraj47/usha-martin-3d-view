@@ -1,0 +1,224 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle custom scrollbars for drawers */
+.campus-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.campus-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.campus-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 9999px;
+}
+.campus-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.55);
+}
+
+/* Liquid Glass Navigation Surfaces */
+.liquid-glass {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.28) 48%,
+    rgba(241, 245, 249, 0.42) 100%
+  );
+  backdrop-filter: blur(22px) saturate(190%) brightness(1.06);
+  -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.06);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.82),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.25),
+    0 12px 34px -6px rgba(15, 23, 42, 0.22),
+    0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.dark .liquid-glass {
+  background: linear-gradient(
+    135deg,
+    rgba(30, 41, 59, 0.58) 0%,
+    rgba(15, 23, 42, 0.38) 50%,
+    rgba(30, 41, 59, 0.5) 100%
+  );
+  backdrop-filter: blur(24px) saturate(175%) brightness(0.98);
+  -webkit-backdrop-filter: blur(24px) saturate(175%) brightness(0.98);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 0 rgba(148, 163, 184, 0.1),
+    0 16px 38px -6px rgba(2, 6, 23, 0.62),
+    0 2px 10px rgba(2, 6, 23, 0.3);
+}
+
+.liquid-glass-well {
+  background: rgba(255, 255, 255, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.dark .liquid-glass-well {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.35);
+}
+
+.liquid-glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.64) 0%,
+    rgba(255, 255, 255, 0.42) 48%,
+    rgba(241, 245, 249, 0.56) 100%
+  );
+  backdrop-filter: blur(26px) saturate(195%) brightness(1.06);
+  -webkit-backdrop-filter: blur(26px) saturate(195%) brightness(1.06);
+  border: 1px solid rgba(255, 255, 255, 0.66);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.86),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.28),
+    0 20px 44px -10px rgba(15, 23, 42, 0.24),
+    0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.dark .liquid-glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(30, 41, 59, 0.62) 0%,
+    rgba(15, 23, 42, 0.44) 50%,
+    rgba(30, 41, 59, 0.54) 100%
+  );
+  backdrop-filter: blur(28px) saturate(180%) brightness(0.98);
+  -webkit-backdrop-filter: blur(28px) saturate(180%) brightness(0.98);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 0 rgba(148, 163, 184, 0.1),
+    0 22px 48px -10px rgba(2, 6, 23, 0.68),
+    0 4px 14px rgba(2, 6, 23, 0.34);
+}
+
+.liquid-glass-input {
+  background: rgba(255, 255, 255, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.dark .liquid-glass-input {
+  background: rgba(15, 23, 42, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.4);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Liquid Glass 3D Map Name Tags */
+.liquid-glass-tag {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0.34) 52%,
+    rgba(241, 245, 249, 0.5) 100%
+  );
+  color: #0f172a;
+  backdrop-filter: blur(16px) saturate(190%) brightness(1.06);
+  -webkit-backdrop-filter: blur(16px) saturate(190%) brightness(1.06);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.88),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.24),
+    0 6px 18px -4px rgba(15, 23, 42, 0.24),
+    0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.liquid-glass-tag:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.5) 55%,
+    rgba(241, 245, 249, 0.66) 100%
+  );
+}
+
+.dark .liquid-glass-tag {
+  background: linear-gradient(
+    135deg,
+    rgba(30, 41, 59, 0.62) 0%,
+    rgba(15, 23, 42, 0.42) 52%,
+    rgba(30, 41, 59, 0.54) 100%
+  );
+  color: #f8fafc;
+  backdrop-filter: blur(18px) saturate(180%) brightness(1.02);
+  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.02);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 0 rgba(148, 163, 184, 0.1),
+    0 8px 22px -4px rgba(2, 6, 23, 0.6),
+    0 1px 4px rgba(2, 6, 23, 0.32);
+}
+
+.dark .liquid-glass-tag:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(51, 65, 85, 0.72) 0%,
+    rgba(30, 41, 59, 0.54) 52%,
+    rgba(51, 65, 85, 0.64) 100%
+  );
+}
+
+.liquid-glass-tag.liquid-glass-tag-active,
+.dark .liquid-glass-tag.liquid-glass-tag-active {
+  background: linear-gradient(
+    135deg,
+    rgba(2, 132, 199, 0.86) 0%,
+    rgba(14, 165, 233, 0.72) 100%
+  );
+  color: #ffffff;
+  border: 1px solid rgba(186, 230, 253, 0.75);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.52),
+    0 8px 22px -4px rgba(2, 132, 199, 0.48);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

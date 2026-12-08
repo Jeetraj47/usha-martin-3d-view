@@ -1,0 +1,6 @@
+{
+  "name": "Usha Martin Campus 3D",
+  "description": "Interactive 3D campus map of Usha Martin University with realistic architecture, day and night lighting, seasonal atmosphere, real-time turn-by-turn navigation, classroom search, custom meeting spot markers, and offline caching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

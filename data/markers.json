@@ -1,0 +1,20 @@
+[
+  {
+    "id": "mk-seed-1",
+    "title": "Freshers Meetup Point",
+    "category": "meeting",
+    "description": "Meet under the red umbrellas next to Nescafe before the morning campus walk.",
+    "worldX": -150.15,
+    "worldZ": -35.1,
+    "createdAt": "2026-12-07T08:00:00.000Z"
+  },
+  {
+    "id": "mk-seed-2",
+    "title": "Robotics Team Pit Stop",
+    "category": "event",
+    "description": "Charging station and spare batteries outside Baitarni colonnade.",
+    "worldX": 63.050000000000004,
+    "worldZ": 140.4,
+    "createdAt": "2026-12-07T08:15:00.000Z"
+  }
+]
